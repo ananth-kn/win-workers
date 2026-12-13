@@ -1,4 +1,4 @@
-name: Windows Worker Swarm (GUI Access)
+name: Windows GUI Workers
 on:
   workflow_dispatch:
     inputs:
@@ -14,32 +14,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        instance: [1, 2, 3, 4, 5] # Scale up to 20
+        worker_id: [1, 2]
     steps:
       - name: Connect to Tailscale
         uses: tailscale/github-action@v3
         with:
           oauth-client-id: ""
           authkey: ${{ secrets.TS_AUTH_KEY }}
-          args: --hostname=win-worker-${{ matrix.instance }}
+          args: --hostname=win-worker-${{ matrix.worker_id }}
 
-      - name: Enable RDP & Print Connection Info
+      - name: Enable RDP & Print IP
         shell: pwsh
         run: |
-          # Set password for the default runneradmin user
           net user runneradmin "TempPass123!"
-          
-          # Enable Remote Desktop and firewall rule
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
-          
+
           $ip = tailscale ip -4
           Write-Host "=========================================="
-          Write-Host "READY! Connect via RDP to: $ip"
-          Write-Host "Username: runneradmin | Password: TempPass123!"
+          Write-Host "WORKER #${{ matrix.worker_id }} IP: $ip"
+          Write-Host "User: runneradmin | Pass: TempPass123!"
           Write-Host "=========================================="
 
-      - name: Keep Alive & Run Tasks
+      - name: Keep Alive
         shell: pwsh
         run: |
           $endTime = (Get-Date).AddMinutes(${{ github.event.inputs.run_minutes }})
