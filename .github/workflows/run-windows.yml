@@ -20,7 +20,7 @@ jobs:
         uses: tailscale/github-action@v3
         with:
           oauth-client-id: ""
-          authkey: ${{ secrets.TS_AUTHKEY }}
+          authkey: ${{ secrets.TS_AUTH_KEY }}
           args: --hostname=win-worker-${{ matrix.instance }}
 
       - name: Enable RDP & Print Connection Info
