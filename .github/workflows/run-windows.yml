@@ -1,4 +1,5 @@
 name: Windows GUI Workers
+
 on:
   workflow_dispatch:
     inputs:
@@ -27,8 +28,21 @@ jobs:
         shell: pwsh
         run: |
           net user runneradmin "TempPass123!"
-          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
-          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+          # Enable RDP in registry
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+
+          # Start Remote Desktop Services (stopped by default on GitHub runners)
+          Set-Service -Name "TermService" -StartupType Automatic
+          Start-Service -Name "TermService"
+
+          # Allow RDP across all firewall profiles (Tailscale interface defaults to Public)
+          netsh advfirewall firewall set rule group="remote desktop" new enable=Yes
+          New-NetFirewallRule -DisplayName "Tailscale-RDP-TCP" -Direction Inbound -Protocol TCP -LocalPort 3389 -Action Allow -Profile Any
+          New-NetFirewallRule -DisplayName "Tailscale-RDP-UDP" -Direction Inbound -Protocol UDP -LocalPort 3389 -Action Allow -Profile Any
+
+          # Confirm port 3389 is actively listening
+          netstat -ano | findstr :3389
 
           $ip = tailscale ip -4
           Write-Host "=========================================="
