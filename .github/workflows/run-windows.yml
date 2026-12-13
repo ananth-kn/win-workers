@@ -1,9 +1,9 @@
-name: Windows Worker Swarm
+name: Windows Worker Swarm (GUI Access)
 on:
   workflow_dispatch:
     inputs:
       run_minutes:
-        description: 'How long each instance stays alive (max 350)'
+        description: 'Minutes to keep alive (max 350)'
         required: true
         default: '300'
 
@@ -14,21 +14,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        instance: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        instance: [1, 2, 3, 4, 5] # Scale up to 20
     steps:
-      - name: Setup Environment
-        shell: pwsh
-        run: |
-          Write-Host "Booted Windows Worker #${{ matrix.instance }}"
-          # Optional: install portable tools silently via winget or curl
-          # winget install --id 7zip.7zip -e --silent --accept-package-agreements
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ""
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          args: --hostname=win-worker-${{ matrix.instance }}
 
-      - name: Run Your Workload
+      - name: Enable RDP & Print Connection Info
         shell: pwsh
         run: |
-          # Replace this block with your Python script, data collector, or automation
+          # Set password for the default runneradmin user
+          net user runneradmin "TempPass123!"
+          
+          # Enable Remote Desktop and firewall rule
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          
+          $ip = tailscale ip -4
+          Write-Host "=========================================="
+          Write-Host "READY! Connect via RDP to: $ip"
+          Write-Host "Username: runneradmin | Password: TempPass123!"
+          Write-Host "=========================================="
+
+      - name: Keep Alive & Run Tasks
+        shell: pwsh
+        run: |
           $endTime = (Get-Date).AddMinutes(${{ github.event.inputs.run_minutes }})
           while ((Get-Date) -lt $endTime) {
-            # Your task loop here
-            Start-Sleep -Seconds 10
+            Start-Sleep -Seconds 15
           }
